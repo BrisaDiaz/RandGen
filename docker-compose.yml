@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    container_name: flask-app
+    ports:
+      - "5000:5000"
+    env_file:        # Esto carga automáticamente TODO el archivo .env
+      - .env
+    environment:
+      - FLASK_DEBUG=1 # Habilita explícitamente el modo debug
+    volumes:
+      - .:/app       # Mapea tu código local al contenedor
+    # ESTO ES LA CLAVE: Sobrescribe Gunicorn con el servidor de Flask
+    command: >
+      sh -c "if [ \"$$FLASK_ENV\" = \"development\" ]; then
+               python -m flask run --host=0.0.0.0;
+             else
+               gunicorn --bind 0.0.0.0:5000 run:app;
+             fi"
+    restart: unless-stopped
