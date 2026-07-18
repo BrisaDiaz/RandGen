@@ -1,6 +1,6 @@
 from app.servicios.variables_aleatorias_con_pruebas import generar_variables_aleatorias_con_pruebas, Argumentos
 from app.servicios.exportador import exportar_numeros
-from flask import Blueprint, render_template, request, send_file, flash, redirect, url_for
+from flask import Blueprint, render_template, request, flash, redirect, url_for
 import uuid
 import time
 import logging
