@@ -28,6 +28,9 @@
             color: var(--text-main);
             min-height: 100vh;
         }
+        a {
+             text-decoration: none;
+        }
 
         .main-container {
             background: #ffffff;
@@ -77,6 +80,10 @@
 
         .content-section {
             padding: 2rem;
+        }
+
+        .back-button-container {
+            padding: 0 2rem;
         }
 
         /* Cards de sección - minimalistas */
@@ -289,14 +296,14 @@
         }
 
         .histogram-container img {
-            max-width: 100%;
+            max-width: 1000px;
+            width: 100%;
             height: auto;
             border-radius: 8px;
         }
 
         /* Botón volver */
         .back-button-container {
-            text-align: center;
             margin-top: 2rem;
         }
 
@@ -309,7 +316,9 @@
             .content-section {
                 padding: 1.5rem;
             }
-
+            .back-button-container {
+                padding: 0 1.5rem;
+            }
             .numbers-display span {
                 flex: 0 0 calc(33.33% - 0.5rem);
             }
@@ -354,8 +363,14 @@
         <div class="main-container">
         <!-- Header idéntico al formulario -->
 
-
+    <!-- Botón Volver -->
+    <div class="back-button-container">
+        <a href="/" class="link-primary">
+            <i class="fas fa-arrow-left"></i> Volver al Inicio
+        </a>
+    </div>
         <div class="content-section">
+            
             <!-- Números Generados -->
             <div class="section-card">
                 <div class="section-header d-flex gap-2 align-items-center">
@@ -581,13 +596,6 @@
                     <p class="text-muted">No se pudo generar el histograma.</p>
                     {% endif %}
                 </div>
-            </div>
-
-            <!-- Botón Volver -->
-            <div class="back-button-container">
-                <a href="/" class="btn btn-dark">
-                    <i class="fas fa-arrow-left"></i> Volver al Inicio
-                </a>
             </div>
         </div>
     </div>
