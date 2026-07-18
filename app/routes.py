@@ -1,38 +1,23 @@
+import os
+import uuid
+import logging
+import json
+import redis
+from flask import Blueprint, render_template, request, flash, redirect, url_for
+
 from app.servicios.variables_aleatorias_con_pruebas import generar_variables_aleatorias_con_pruebas, Argumentos
 from app.servicios.exportador import exportar_numeros
-from flask import Blueprint, render_template, request, flash, redirect, url_for
-import uuid
-import time
-import logging
-import threading
-import os
 
 bp = Blueprint('main', __name__)
 
-# Almacenamiento temporal para los números generados
-temp_data_store = {}
-DATA_EXPIRATION_TIME = 3600  # 1 hora en segundos
-
-# Configuración de logging
+# Configuración de logging para producción
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
-# Función para limpiar datos temporales antiguos
-def cleanup_temp_data():
-    """Elimina datos antiguos del almacenamiento temporal."""
-    while True:
-        current_time = time.time()
-        keys_to_delete = [
-            request_id for request_id, data in temp_data_store.items()
-            if current_time - data['timestamp'] > DATA_EXPIRATION_TIME
-        ]
-        for key in keys_to_delete:
-            del temp_data_store[key]
-            logging.info(f"Datos temporales para request_id {key} eliminados.")
-        time.sleep(300)  # Ejecuta la limpieza cada 5 minutos
+# Conexión a Redis para producción (Cae de vuelta a local si no se configura la variable de entorno)
+REDIS_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
+redis_client = redis.from_url(REDIS_URL)
 
-# Inicia el hilo de limpieza al importar el blueprint
-cleanup_thread = threading.Thread(target=cleanup_temp_data, daemon=True)
-cleanup_thread.start()
+DATA_EXPIRATION_TIME = 3600  # 1 hora en segundos
 
 @bp.route('/')
 def index():
@@ -102,20 +87,15 @@ def generate():
 
     # Validar y convertir parámetros según el tipo de distribución
     if tipo_de_distribucion == 'uniforme':
-        # Validar que a y b no sean nulos
         if not a or not a.strip() or not b or not b.strip():
             flash('Los parámetros "a" y "b" son requeridos para la distribución uniforme', 'danger')
             return redirect(url_for('main.index'))
-        
         try:
             a_val = float(a)
             b_val = float(b)
-            
-            # Validar que a < b
             if a_val >= b_val:
                 flash(f'Para la distribución uniforme, a ({a_val}) debe ser menor que b ({b_val})', 'danger')
                 return redirect(url_for('main.index'))
-            
             parametros['a'] = a_val
             parametros['b'] = b_val
         except ValueError:
@@ -123,20 +103,15 @@ def generate():
             return redirect(url_for('main.index'))
             
     elif tipo_de_distribucion == 'normal':
-        # Validar que media y desviacion no sean nulos
         if not media or not media.strip() or not desviacion or not desviacion.strip():
             flash('Los parámetros "media" y "desviación" son requeridos para la distribución normal', 'danger')
             return redirect(url_for('main.index'))
-        
         try:
             media_val = float(media)
             desviacion_val = float(desviacion)
-            
-            # Validar que desviación sea positiva
             if desviacion_val <= 0:
                 flash(f'La desviación estándar debe ser mayor que 0 (valor ingresado: {desviacion_val})', 'danger')
                 return redirect(url_for('main.index'))
-            
             parametros['media'] = media_val
             parametros['desviacion_estandar'] = desviacion_val
         except ValueError:
@@ -144,38 +119,28 @@ def generate():
             return redirect(url_for('main.index'))
     
     elif tipo_de_distribucion == 'poisson':
-        # Validar que media no sea nulo
         if not media or not media.strip():
             flash('El parámetro "media" es requerido para la distribución de Poisson', 'danger')
             return redirect(url_for('main.index'))
-        
         try:
             media_val = float(media)
-            
-            # Validar que media sea positiva
             if media_val <= 0:
                 flash(f'La media debe ser mayor que 0 para la distribución de Poisson (valor ingresado: {media_val})', 'danger')
                 return redirect(url_for('main.index'))
-            
             parametros['media'] = media_val
         except ValueError:
             flash('El parámetro "media" debe ser un número válido', 'danger')
             return redirect(url_for('main.index'))
     
     elif tipo_de_distribucion == 'exponencial':
-        # Validar que media no sea nulo
         if not media or not media.strip():
             flash('El parámetro "media" es requerido para la distribución exponencial', 'danger')
             return redirect(url_for('main.index'))
-        
         try:
             media_val = float(media)
-            
-            # Validar que media sea positiva
             if media_val <= 0:
                 flash(f'La media debe ser mayor que 0 para la distribución exponencial (valor ingresado: {media_val})', 'danger')
                 return redirect(url_for('main.index'))
-            
             parametros['media'] = media_val
         except ValueError:
             flash('El parámetro "media" debe ser un número válido', 'danger')
@@ -196,19 +161,18 @@ def generate():
     try:
         resultado = generar_variables_aleatorias_con_pruebas(args)
         
-        # Generar un ID único para esta solicitud y almacenar los números temporalmente
+        # Generar un ID único para esta solicitud
         request_id = str(uuid.uuid4())
-        temp_data_store[request_id] = {
-            'numeros': resultado['numeros'],
-            'timestamp': time.time()
-        }
         
-        # Formatear los primeros 100 números para mostrar (con los decimales especificados)
+        # PRODUCCIÓN: Guardar la lista de números en Redis con expiración automática de 1 hora
+        payload = json.dumps(resultado['numeros'])
+        redis_client.set(f"numeros:{request_id}", payload, ex=DATA_EXPIRATION_TIME)
+        
+        # Formatear los primeros 100 números para mostrar en la interfaz HTML
         if decimales_truncar < 16:
             numeros_mostrar = []
             for num in resultado['numeros'][:100]:
                 if isinstance(num, float):
-                    # Truncar en lugar de redondear
                     factor = 10 ** decimales_truncar
                     num_truncado = int(num * factor) / factor
                     numeros_mostrar.append(f"{num_truncado:.{decimales_truncar}f}")
@@ -218,16 +182,16 @@ def generate():
             numeros_mostrar = [str(num) for num in resultado['numeros'][:100]]
 
         return render_template('results.html', 
-                             numeros=numeros_mostrar,
-                             request_id=request_id,
-                             es_serie_discreta=resultado['es_serie_discreta'],
-                             H0=resultado['H0'],
-                             histograma=resultado['histograma'],
-                             tabla_chi_cuadrado=resultado['tabla_chi_cuadrado'],
-                             meta_datos_chi=resultado['meta_datos_chi'],
-                             meta_datos_ks=resultado['meta_datos_ks'],
-                             tabla_ks=resultado['tabla_ks']
-                             )
+                               numeros=numeros_mostrar,
+                               request_id=request_id,
+                               es_serie_discreta=resultado['es_serie_discreta'],
+                               H0=resultado['H0'],
+                               histograma=resultado['histograma'],
+                               tabla_chi_cuadrado=resultado['tabla_chi_cuadrado'],
+                               meta_datos_chi=resultado['meta_datos_chi'],
+                               meta_datos_ks=resultado['meta_datos_ks'],
+                               tabla_ks=resultado['tabla_ks']
+                               )
 
     except ValueError as e:
         flash(str(e), 'danger')
@@ -239,37 +203,32 @@ def generate():
 
 @bp.route('/download/<file_format>', methods=['POST'])
 def download(file_format):
-    # Obtener el ID de la solicitud desde el formulario
     request_id = request.form.get('request_id')
     
-    # Verificar si el ID es válido y si los datos existen
-    if not request_id or request_id not in temp_data_store:
+    if not request_id:
+        flash("Solicitud inválida.", 'warning')
+        return redirect(url_for('main.index'))
+        
+    # PRODUCCIÓN: Recuperar los números de forma rápida desde Redis
+    raw_data = redis_client.get(f"numeros:{request_id}")
+    
+    if not raw_data:
         flash("No hay datos para descargar o la sesión ha expirado. Por favor, genere nuevos números.", 'warning')
         logging.warning(f"Intento de descarga de datos expirados o inexistentes para request_id: {request_id}")
         return redirect(url_for('main.index'))
     
-    # Recuperar los números y la preferencia de decimales
-    data = temp_data_store[request_id]
-    numeros = data['numeros']
+    numeros = json.loads(raw_data)
     
     try:
-        if file_format == 'csv':
+        if file_format in ['csv', 'txt']:
             return exportar_numeros(
                 numeros=numeros,
-                formato='csv',
-                nombre_del_archivo='numeros_aleatorios',
-                cabecera='Números Aleatorios',
-            )
-        elif file_format == 'txt':
-            return exportar_numeros(
-                numeros=numeros,
-                formato='txt',
+                formato=file_format,
                 nombre_del_archivo='numeros_aleatorios',
                 cabecera='Números Aleatorios',
             )
         else:
             flash("Formato de archivo no soportado. Use 'csv' o 'txt'.", 'danger')
-            logging.warning(f"Intento de descarga con formato no soportado: {file_format}")
             return redirect(url_for('main.index'))
     except Exception as e:
         logging.error(f"Error al descargar el archivo {file_format}: {e}")
@@ -278,4 +237,8 @@ def download(file_format):
 
 @bp.route('/health')
 def health():
-    return {'status': 'healthy'}, 200
+    try:
+        redis_client.ping()
+        return {'status': 'healthy', 'redis': 'connected'}, 200
+    except Exception as e:
+        return {'status': 'unhealthy', 'reason': f'Redis disconnected: {e}'}, 500

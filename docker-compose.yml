@@ -6,17 +6,26 @@ services:
     container_name: flask-app
     ports:
       - "5000:5000"
-    env_file:        # Esto carga automáticamente TODO el archivo .env
+    env_file:
       - .env
     environment:
-      - FLASK_DEBUG=1 # Habilita explícitamente el modo debug
+      - FLASK_DEBUG=1 # Sigue siendo útil en desarrollo; en producción ponlo en 0 desde el .env
+      - REDIS_URL=redis://cache:6379/0  # URL para que Flask encuentre a Redis dentro de Docker
     volumes:
-      - .:/app       # Mapea tu código local al contenedor
-    # ESTO ES LA CLAVE: Sobrescribe Gunicorn con el servidor de Flask
+      - .:/app
     command: >
       sh -c "if [ \"$$FLASK_ENV\" = \"development\" ]; then
                python -m flask run --host=0.0.0.0;
              else
                gunicorn --bind 0.0.0.0:5000 run:app;
              fi"
+    depends_on:
+      - cache  # Asegura que Redis arranque antes que tu app de Flask
+    restart: unless-stopped
+
+  cache:
+    image: redis:7-alpine  # Una versión ultraligera y segura de Redis para producción
+    container_name: flask-cache
+    ports:
+      - "6379:6379"
     restart: unless-stopped
