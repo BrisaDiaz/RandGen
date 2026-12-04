@@ -3,7 +3,6 @@ from app.logica_de_negocio.distribuciones import DistribucionNormal, Distribucio
 from app.logica_de_negocio.pruebas_vondad_de_ajuste.prueba_ks import PruebaKS
 from app.logica_de_negocio.pruebas_vondad_de_ajuste.prueba_chi_cuadrado import PruebaChiCuadrado
 
-from app.utilidades.historigrama import crear_histograma_mixto
 from typing import NamedTuple
 
 class Argumentos(NamedTuple):
@@ -210,9 +209,6 @@ def generar_variables_aleatorias_con_pruebas(
                 'MAX_DIFERENCIA': f"{max_diferencia:.2f}"
             })
 
-    # Crear histograma mixto
-    histograma = crear_histograma_mixto(intervalos, frecuencias_observadas, frecuencias_esperadas)
-
     return {
         "numeros": numeros,
         "H0": f"Los números generados siguen una distribución {nombre_distribucion}",
@@ -220,6 +216,6 @@ def generar_variables_aleatorias_con_pruebas(
         "tabla_chi_cuadrado": tabla_chi_cuadrado,
         "meta_datos_ks": meta_datos_ks,
         "tabla_ks": tabla_ks,
-        "histograma": histograma,
+        "histograma": None,
         "es_serie_discreta": es_serie_discreta
     }

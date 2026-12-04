@@ -186,7 +186,6 @@ def generate():
                                request_id=request_id,
                                es_serie_discreta=resultado['es_serie_discreta'],
                                H0=resultado['H0'],
-                               histograma=resultado['histograma'],
                                tabla_chi_cuadrado=resultado['tabla_chi_cuadrado'],
                                meta_datos_chi=resultado['meta_datos_chi'],
                                meta_datos_ks=resultado['meta_datos_ks'],
