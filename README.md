@@ -1,133 +1,179 @@
-# Aplicación Flask con Docker
+# RandGen — Generador de Variables Aleatorias y Pruebas Estadísticas
 
-Esta es una aplicación Flask containerizada usando Docker, lista para desarrollo y producción.
+**RandGen** es una aplicación web desarrollada con **Flask** y containerizada con **Docker Compose** + **Redis** para generar muestras de variables aleatorias, evaluar su bondad de ajuste mediante pruebas estadísticas (**Kolmogorov-Smirnov** y **Chi-Cuadrado**), visualizar los resultados en un histograma interactivo y exportar los valores generados en formatos **CSV** o **TXT**.
+
+---
+
+## ✨ Características principales
+
+* **16 distribuciones de probabilidad**: soporte para distribuciones continuas y discretas desde un formulario dinámico con vista previa de forma y parámetros.
+
+
+* **Pruebas de bondad de ajuste**:
+* **Kolmogorov-Smirnov (KS)**: compara distribuciones acumuladas observadas y teóricas en series continuas, calculando el estadístico KS, valor crítico y veredicto sobre $H_0$.
+
+
+* **Chi-Cuadrado ($\chi^2$)**: evalúa frecuencias observadas (FO) y esperadas (FE) agrupando intervalos con $FE < 5$, grados de libertad, valor crítico y decisión sobre $H_0$.
+
+
+
+
+* **Visualización y exploración**:
+  * **Histograma de frecuencias**: gráfico SVG comparando FO (barras) y FE (curva).
+
+
+  * **Tablas detalladas y vista previa**: inspección por pestañas de KS, Chi-Cuadrado y los primeros 100 números generados.
+
+
+
+
+* **Exportación y caché temporal**: almacenamiento de la serie generada en **Redis** con expiración de 1 hora (`request_id`) para descargar los datos completos en **CSV** o **TXT**.
+
+
+
+---
+
+## 📊 Distribuciones soportadas
+
+* **Continuas (11)**: Normal $N(\mu, \sigma)$, Uniforme $U(a, b)$, Exponencial $\text{Exp}(\text{media})$, Log-Normal $\text{LogN}(\mu, \sigma)$, Weibull $W(k, \lambda)$, Gamma $\Gamma(k, \theta)$, Beta $\text{Beta}(\alpha, \beta)$, Pareto $\text{Pareto}(x_m, \alpha)$, Chi-Cuadrado $\chi^2(k)$, t-Student $t(\text{df})$ y F de Fisher $F(\text{df}_1, \text{df}_2)$.
+
+
+* **Discretas (5)**: Bernoulli $\text{Bern}(p)$, Binomial $B(n, p)$, Poisson $\text{Pois}(\lambda)$, Geométrica $\text{Geo}(p)$ y Binomial Negativa $\text{NB}(r, p)$.
+
+
+
+---
+
+## 🖼️ Capturas de la interfaz
+
+### Selección de distribución
+
+![Selección de distribución](./docs/configuracion-distribucion.png)
+![Selección de distribución](./docs/configuracion-distribucion-normal.png)
+
+### Histograma
+
+![Histograma](./docs/configuracion-distribucion-normal.png)
+
+### Pruebas KS y Chi-Cuadrado
+
+![Pruebas KS](./docs/resultado-prueba-ks.png)
+![Chi-Cuadrado](./docs/resultado-prueba-chi-cuadrado.png)
+
+### Muestra
+
+![Muestra](./docs/numeros-generados.png)
+
+---
 
 ## 📋 Prerrequisitos
 
-- [Docker](https://docs.docker.com/get-docker/)
-- [Docker Compose](https://docs.docker.com/compose/install/) (opcional)
-- Git (opcional)
+* [Docker](https://docs.docker.com/get-docker/)
+* [Docker Compose](https://docs.docker.com/compose/install/)
+* Git
 
-## 🚀 Comandos para construir y ejecutar
+---
 
-### Construir la imagen
+## 🔧 Configuración y variables de entorno
 
-```bash
-# Construir imagen
-docker build -t flask-app .
+Crea un archivo `.env` en la raíz del proyecto (no subas claves reales de producción al repositorio):
 
-# Verificar que se creó
-docker images
+```env
+FLASK_ENV=development
+FLASK_APP=run.py
+BASE_URL=randgen
+SECRET_KEY=una-clave-secreta-muy-segura-y-unica
+
 ```
 
-### Ejecutar el contenedor
+### Puertos y servicios en `docker-compose.yml`
+
+* **`web` (`flask-app`)**: expone el puerto `5000` (`http://localhost:5000`), monta el directorio actual en `/app`, usa `REDIS_URL=redis://cache:6379/0` y arranca con `flask run` en `development` o con `gunicorn` en otros entornos.
+
+
+* **`cache` (`flask-cache`)**: ejecuta `redis:7-alpine` en el puerto `6379` para almacenar temporalmente las muestras generadas.
+
+
+
+---
+
+## 🚀 Ejecución con Docker Compose
 
 ```bash
-# Ejecutar contenedor
-docker run -p 5000:5000 flask-app
-
-# O en modo detached (background)
-docker run -d -p 5000:5000 --name mi-flask flask-app
-
-# Ver logs
-docker logs mi-flask
-```
-
-### Usando Docker Compose
-
-```bash
-# Construir y ejecutar
-docker-compose up
-
-# En modo detached
-docker-compose up -d
-
-# Detener servicios
-docker-compose down
-
-# Reconstruir y ejecutar
-docker-compose up --build
-```
-
-## 🛠️ Comandos útiles para gestión
-
-```bash
-# Listar contenedores en ejecución
-docker ps
-
-# Listar todos los contenedores (incluyendo detenidos)
-docker ps -a
-
-# Detener contenedor
-docker stop mi-flask
-
-# Eliminar contenedor
-docker rm mi-flask
-
-# Acceder al contenedor
-docker exec -it mi-flask /bin/bash
+# Construir y levantar los servicios (web + redis) en segundo plano
+docker compose up -d --build
 
 # Ver logs en tiempo real
-docker logs -f mi-flask
+docker compose logs -f
 
-# Eliminar imágenes no utilizadas
-docker image prune
+# Detener y eliminar contenedores
+docker compose down
+
 ```
+
+### Verificar funcionamiento
+
+1. Abre tu navegador en `http://localhost:5000`.
+
+
+2. Verifica el estado de la aplicación y la conexión con Redis en `http://localhost:5000/health`.
+
+
+
+---
+
+## 🛠️ Comandos útiles de gestión
+
+```bash
+# Ver estado de los servicios del compose
+docker compose ps
+
+# Reiniciar solo el servicio web
+docker compose restart web
+
+# Entrar a una shell dentro del contenedor de Flask
+docker compose exec web sh
+
+# Limpiar imágenes huérfanas
+docker image prune
+
+```
+
+---
 
 ## 📁 Estructura del proyecto
 
-```
-mi-app-flask/
+```text
+randgen/
 ├── app/
 │   ├── __init__.py
 │   ├── routes.py
-│   ├── logica_de_negocio
-│   ├── utilidades
-│   └── templates/
-│       └── index.html
+│   ├── logica_de_negocio/
+│   │   ├── distribuciones.py
+│   │   ├── generadores_aleatorios.py
+│   │   └── pruebas_vondad_de_ajuste/
+│   ├── servicios/
+│   │   ├── exportador.py
+│   │   └── variables_aleatorias_con_pruebas.py
+│   ├── static/
+│   │   └── js/
+│   │       └── resultados.js
+│   ├── templates/
+│   │   ├── index.html
+│   │   └── results.html
+│   └── utilidades/
 ├── requirements.txt
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .dockerignore
+├── .env
 └── run.py
 ```
-
-## 🔧 Configuración
-
-### Variables de entorno
-
-Crea un archivo `.env` para configuración local:
-
-```env
-FLASK_ENV=development
-```
-
-### Puertos
-
-- La aplicación corre en el puerto `5000` por defecto
-- Accede vía: `http://localhost:5000`
-
-## ✅ Verificar funcionamiento
-
-1. Abre tu navegador y visita: `http://localhost:5000`
-2. Prueba el endpoint de salud: `http://localhost:5000/health`
-
-## 📝 Notas importantes
-
-- En desarrollo, los cambios se reflejan automáticamente gracias al volumen montado
-- No ejecutes como root en producción
+---
 
 ## 🐛 Solución de problemas
 
-Si encuentras errores:
+* **Error de conexión a Redis en `/health`**: revisá que el servicio `cache` esté arriba con `docker compose ps` y que `REDIS_URL=redis://cache:6379/0` esté configurado en el servicio `web`.
+* **Cambios no reflejados o dependencias desactualizadas**: reconstruí sin caché con `docker compose build --no-cache && docker compose up -d`.
+* **Error al descargar CSV/TXT**: si pasó más de 1 hora desde la generación, la clave en Redis expira (`DATA_EXPIRATION_TIME = 3600`); volvé a generar la muestra.
 
-```bash
-# Reconstruir sin cache
-docker build --no-cache -t flask-app .
-
-# Ver logs de error
-docker logs mi-flask
-
-# Reiniciar contenedor
-docker restart mi-flask
-```
