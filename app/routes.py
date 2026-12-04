@@ -1,12 +1,16 @@
+import json
+import logging
 import os
 import uuid
-import logging
-import json
-import redis
-from flask import Blueprint, render_template, request, flash, redirect, url_for
 
-from app.servicios.variables_aleatorias_con_pruebas import generar_variables_aleatorias_con_pruebas, Argumentos
+import redis
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+
 from app.servicios.exportador import exportar_numeros
+from app.servicios.variables_aleatorias_con_pruebas import (
+    Argumentos,
+    generar_variables_aleatorias_con_pruebas,
+)
 
 bp = Blueprint('main', __name__)
 
@@ -19,20 +23,40 @@ redis_client = redis.from_url(REDIS_URL)
 
 DATA_EXPIRATION_TIME = 3600  # 1 hora en segundos
 
+
+def _parse_float(raw_value, field_label):
+    if raw_value is None or not str(raw_value).strip():
+        raise ValueError(f'El parámetro "{field_label}" es requerido.')
+    try:
+        return float(raw_value)
+    except ValueError as exc:
+        raise ValueError(f'El parámetro "{field_label}" debe ser un número válido.') from exc
+
+
+def _parse_int(raw_value, field_label):
+    if raw_value is None or not str(raw_value).strip():
+        raise ValueError(f'El parámetro "{field_label}" es requerido.')
+    try:
+        val = float(raw_value)
+        if not val.is_integer():
+            raise ValueError(f'El parámetro "{field_label}" debe ser un número entero.')
+        return int(val)
+    except ValueError as exc:
+        raise ValueError(f'El parámetro "{field_label}" debe ser un número entero válido.') from exc
+
+
 @bp.route('/')
 def index():
     return render_template('index.html')
 
+
 @bp.route('/generate', methods=['POST'])
 def generate():
-    # Obtener valores del formulario
     tipo_de_distribucion = request.form.get('tipo_de_distribucion')
-    
-    # Validar que el tipo de distribución no sea nulo
     if not tipo_de_distribucion:
         flash('Debe seleccionar un tipo de distribución', 'danger')
         return redirect(url_for('main.index'))
-    
+
     # Validar y convertir nivel de significancia
     nivel_significancia_str = request.form.get('nivel_significancia')
     if not nivel_significancia_str:
@@ -46,7 +70,7 @@ def generate():
     except ValueError:
         flash('El nivel de significancia debe ser un número válido', 'danger')
         return redirect(url_for('main.index'))
-    
+
     # Validar y convertir cantidad de valores
     cantidad_str = request.form.get('cantidad')
     if not cantidad_str:
@@ -63,7 +87,7 @@ def generate():
     except ValueError:
         flash('La cantidad de valores debe ser un número entero válido', 'danger')
         return redirect(url_for('main.index'))
-    
+
     # Validar y convertir decimales a truncar
     decimales_str = request.form.get('decimales_truncar', '')
     try:
@@ -73,102 +97,146 @@ def generate():
                 flash('Los decimales a truncar deben estar entre 0 y 16', 'danger')
                 return redirect(url_for('main.index'))
         else:
-            decimales_truncar = 16  # Valor por defecto: máxima precisión
+            decimales_truncar = 16
     except ValueError:
         flash('Los decimales a truncar deben ser un número entero válido', 'danger')
         return redirect(url_for('main.index'))
-    
-    # Obtener parámetros según la distribución
+
     a = request.form.get('a')
     b = request.form.get('b')
     media = request.form.get('media')
     desviacion = request.form.get('desviacion')
+    param_1 = request.form.get('param_1')
+    param_2 = request.form.get('param_2')
     parametros = {}
 
-    # Validar y convertir parámetros según el tipo de distribución
-    if tipo_de_distribucion == 'uniforme':
-        if not a or not a.strip() or not b or not b.strip():
-            flash('Los parámetros "a" y "b" son requeridos para la distribución uniforme', 'danger')
-            return redirect(url_for('main.index'))
-        try:
-            a_val = float(a)
-            b_val = float(b)
+    try:
+        if tipo_de_distribucion == 'uniforme':
+            a_val = _parse_float(a, 'a')
+            b_val = _parse_float(b, 'b')
             if a_val >= b_val:
-                flash(f'Para la distribución uniforme, a ({a_val}) debe ser menor que b ({b_val})', 'danger')
-                return redirect(url_for('main.index'))
-            parametros['a'] = a_val
-            parametros['b'] = b_val
-        except ValueError:
-            flash('Los parámetros "a" y "b" deben ser números válidos', 'danger')
-            return redirect(url_for('main.index'))
-            
-    elif tipo_de_distribucion == 'normal':
-        if not media or not media.strip() or not desviacion or not desviacion.strip():
-            flash('Los parámetros "media" y "desviación" son requeridos para la distribución normal', 'danger')
-            return redirect(url_for('main.index'))
-        try:
-            media_val = float(media)
-            desviacion_val = float(desviacion)
+                raise ValueError(f'Para la distribución uniforme, a ({a_val}) debe ser menor que b ({b_val})')
+            parametros = {'a': a_val, 'b': b_val}
+
+        elif tipo_de_distribucion == 'normal':
+            media_val = _parse_float(media, 'media')
+            desviacion_val = _parse_float(desviacion, 'desviación')
             if desviacion_val <= 0:
-                flash(f'La desviación estándar debe ser mayor que 0 (valor ingresado: {desviacion_val})', 'danger')
-                return redirect(url_for('main.index'))
-            parametros['media'] = media_val
-            parametros['desviacion_estandar'] = desviacion_val
-        except ValueError:
-            flash('Los parámetros "media" y "desviación" deben ser números válidos', 'danger')
-            return redirect(url_for('main.index'))
-    
-    elif tipo_de_distribucion == 'poisson':
-        if not media or not media.strip():
-            flash('El parámetro "media" es requerido para la distribución de Poisson', 'danger')
-            return redirect(url_for('main.index'))
-        try:
-            media_val = float(media)
+                raise ValueError(f'La desviación estándar debe ser mayor que 0 (valor ingresado: {desviacion_val})')
+            parametros = {'media': media_val, 'desviacion_estandar': desviacion_val}
+
+        elif tipo_de_distribucion in ('poisson', 'exponencial'):
+            media_val = _parse_float(media, 'media')
             if media_val <= 0:
-                flash(f'La media debe ser mayor que 0 para la distribución de Poisson (valor ingresado: {media_val})', 'danger')
-                return redirect(url_for('main.index'))
-            parametros['media'] = media_val
-        except ValueError:
-            flash('El parámetro "media" debe ser un número válido', 'danger')
-            return redirect(url_for('main.index'))
-    
-    elif tipo_de_distribucion == 'exponencial':
-        if not media or not media.strip():
-            flash('El parámetro "media" es requerido para la distribución exponencial', 'danger')
-            return redirect(url_for('main.index'))
-        try:
-            media_val = float(media)
-            if media_val <= 0:
-                flash(f'La media debe ser mayor que 0 para la distribución exponencial (valor ingresado: {media_val})', 'danger')
-                return redirect(url_for('main.index'))
-            parametros['media'] = media_val
-        except ValueError:
-            flash('El parámetro "media" debe ser un número válido', 'danger')
-            return redirect(url_for('main.index'))
-    else:
-        flash(f'Tipo de distribución no soportado: {tipo_de_distribucion}', 'danger')
+                raise ValueError(f'La media debe ser mayor que 0 (valor ingresado: {media_val})')
+            parametros = {'media': media_val}
+
+        elif tipo_de_distribucion == 'bernoulli':
+            p_val = _parse_float(param_1, 'p')
+            if not (0 <= p_val <= 1):
+                raise ValueError('El parámetro "p" debe estar entre 0 y 1')
+            parametros = {'p': p_val}
+
+        elif tipo_de_distribucion == 'binomial':
+            n_val = _parse_int(param_1, 'n')
+            p_val = _parse_float(param_2, 'p')
+            if n_val < 0:
+                raise ValueError('El parámetro "n" debe ser mayor o igual a 0')
+            if not (0 <= p_val <= 1):
+                raise ValueError('El parámetro "p" debe estar entre 0 y 1')
+            parametros = {'n': n_val, 'p': p_val}
+
+        elif tipo_de_distribucion == 'geometrica':
+            p_val = _parse_float(param_1, 'p')
+            if not (0 < p_val <= 1):
+                raise ValueError('El parámetro "p" debe estar en (0, 1]')
+            parametros = {'p': p_val}
+
+        elif tipo_de_distribucion == 'binomial_negativa':
+            r_val = _parse_int(param_1, 'r')
+            p_val = _parse_float(param_2, 'p')
+            if r_val <= 0:
+                raise ValueError('El parámetro "r" debe ser mayor que 0')
+            if not (0 < p_val <= 1):
+                raise ValueError('El parámetro "p" debe estar en (0, 1]')
+            parametros = {'r': r_val, 'p': p_val}
+
+        elif tipo_de_distribucion == 'beta':
+            alpha_val = _parse_float(param_1, 'alpha')
+            beta_val = _parse_float(param_2, 'beta')
+            if alpha_val <= 0 or beta_val <= 0:
+                raise ValueError('Los parámetros "alpha" y "beta" deben ser mayores que 0')
+            parametros = {'alpha': alpha_val, 'beta': beta_val}
+
+        elif tipo_de_distribucion == 'chi_cuadrado':
+            k_val = _parse_int(param_1, 'k')
+            if k_val <= 0:
+                raise ValueError('Los grados de libertad "k" deben ser mayores que 0')
+            parametros = {'k': k_val}
+
+        elif tipo_de_distribucion == 't_student':
+            df_val = _parse_int(param_1, 'df')
+            if df_val <= 0:
+                raise ValueError('Los grados de libertad "df" deben ser mayores que 0')
+            parametros = {'df': df_val}
+
+        elif tipo_de_distribucion == 'f':
+            df1_val = _parse_int(param_1, 'df1')
+            df2_val = _parse_int(param_2, 'df2')
+            if df1_val <= 0 or df2_val <= 0:
+                raise ValueError('Los grados de libertad "df1" y "df2" deben ser mayores que 0')
+            parametros = {'df1': df1_val, 'df2': df2_val}
+
+        elif tipo_de_distribucion == 'log_normal':
+            mu_val = _parse_float(param_1, 'mu')
+            sigma_val = _parse_float(param_2, 'sigma')
+            if sigma_val <= 0:
+                raise ValueError('El parámetro "sigma" debe ser mayor que 0')
+            parametros = {'mu': mu_val, 'sigma': sigma_val}
+
+        elif tipo_de_distribucion == 'weibull':
+            forma_val = _parse_float(param_1, 'forma')
+            escala_val = _parse_float(param_2, 'escala')
+            if forma_val <= 0 or escala_val <= 0:
+                raise ValueError('Los parámetros "forma" y "escala" deben ser mayores que 0')
+            parametros = {'forma': forma_val, 'escala': escala_val}
+
+        elif tipo_de_distribucion == 'gamma':
+            shape_val = _parse_float(param_1, 'shape')
+            scale_val = _parse_float(param_2, 'scale')
+            if shape_val <= 0 or scale_val <= 0:
+                raise ValueError('Los parámetros "shape" y "scale" deben ser mayores que 0')
+            parametros = {'shape': shape_val, 'scale': scale_val}
+
+        elif tipo_de_distribucion == 'pareto':
+            escala_val = _parse_float(param_1, 'escala')
+            forma_val = _parse_float(param_2, 'forma')
+            if escala_val <= 0 or forma_val <= 0:
+                raise ValueError('Los parámetros "escala" y "forma" deben ser mayores que 0')
+            parametros = {'escala': escala_val, 'forma': forma_val}
+
+        else:
+            raise ValueError(f'Tipo de distribución no soportado: {tipo_de_distribucion}')
+
+    except ValueError as e:
+        flash(str(e), 'danger')
         return redirect(url_for('main.index'))
 
-    # Crear argumentos para la generación
     args = Argumentos(
         distribucion=tipo_de_distribucion,
         nivel_de_significancia=nivel_significancia,
         cantidad_de_valores=cantidad_de_valores,
         decimales_truncar=decimales_truncar,
-        parametros=parametros
+        parametros=parametros,
     )
-    
+
     try:
         resultado = generar_variables_aleatorias_con_pruebas(args)
-        
-        # Generar un ID único para esta solicitud
+
         request_id = str(uuid.uuid4())
-        
-        # PRODUCCIÓN: Guardar la lista de números en Redis con expiración automática de 1 hora
         payload = json.dumps(resultado['numeros'])
         redis_client.set(f"numeros:{request_id}", payload, ex=DATA_EXPIRATION_TIME)
-        
-        # Formatear los primeros 100 números para mostrar en la interfaz HTML
+
         if decimales_truncar < 16:
             numeros_mostrar = []
             for num in resultado['numeros'][:100]:
@@ -181,16 +249,20 @@ def generate():
         else:
             numeros_mostrar = [str(num) for num in resultado['numeros'][:100]]
 
-        return render_template('results.html', 
-                               numeros=numeros_mostrar,
-                               request_id=request_id,
-                               es_serie_discreta=resultado['es_serie_discreta'],
-                               H0=resultado['H0'],
-                               tabla_chi_cuadrado=resultado['tabla_chi_cuadrado'],
-                               meta_datos_chi=resultado['meta_datos_chi'],
-                               meta_datos_ks=resultado['meta_datos_ks'],
-                               tabla_ks=resultado['tabla_ks']
-                               )
+        return render_template(
+            'results.html',
+            numeros=numeros_mostrar,
+            request_id=request_id,
+            es_serie_discreta=resultado['es_serie_discreta'],
+            H0=resultado['H0'],
+            tabla_chi_cuadrado=resultado['tabla_chi_cuadrado'],
+            meta_datos_chi=resultado['meta_datos_chi'],
+            meta_datos_ks=resultado['meta_datos_ks'],
+            tabla_ks=resultado['tabla_ks'],
+            intervalos=resultado.get('intervalos', []),
+            frecuencias_observadas=resultado.get('frecuencias_observadas', []),
+            frecuencias_esperadas=resultado.get('frecuencias_esperadas', []),
+        )
 
     except ValueError as e:
         flash(str(e), 'danger')
@@ -200,24 +272,24 @@ def generate():
         flash('Ocurrió un error inesperado. Por favor, intente nuevamente.', 'danger')
         return redirect(url_for('main.index'))
 
+
 @bp.route('/download/<file_format>', methods=['POST'])
 def download(file_format):
     request_id = request.form.get('request_id')
-    
+
     if not request_id:
         flash("Solicitud inválida.", 'warning')
         return redirect(url_for('main.index'))
-        
-    # PRODUCCIÓN: Recuperar los números de forma rápida desde Redis
+
     raw_data = redis_client.get(f"numeros:{request_id}")
-    
+
     if not raw_data:
         flash("No hay datos para descargar o la sesión ha expirado. Por favor, genere nuevos números.", 'warning')
         logging.warning(f"Intento de descarga de datos expirados o inexistentes para request_id: {request_id}")
         return redirect(url_for('main.index'))
-    
+
     numeros = json.loads(raw_data)
-    
+
     try:
         if file_format in ['csv', 'txt']:
             return exportar_numeros(
@@ -233,6 +305,7 @@ def download(file_format):
         logging.error(f"Error al descargar el archivo {file_format}: {e}")
         flash("Ocurrió un error al intentar descargar el archivo.", 'danger')
         return redirect(url_for('main.index'))
+
 
 @bp.route('/health')
 def health():

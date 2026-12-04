@@ -3,7 +3,21 @@ from abc import ABC, abstractmethod
 from typing import NamedTuple
 from app.utilidades.factorial import factorial
 from scipy.stats import norm
-
+from scipy.stats import (
+    norm,
+    bernoulli,
+    binom,
+    geom,
+    nbinom,
+    beta as beta_dist,
+    chi2,
+    t as t_dist,
+    f as f_dist,
+    lognorm,
+    weibull_min,
+    gamma as gamma_dist,
+    pareto,
+)
 class ArgumentoCalculoFrecuenciaEsperada(NamedTuple):
     """Argumentos para el cálculo de frecuencia esperada."""
     cant_intervalos: int
@@ -114,7 +128,159 @@ class DistribucionNormal(Distribucion):
         # FE = P(X = marca_clase) * tamano_muestra
         return probabilidad * args.tamano_muestra
 
+class DistribucionBernoulli(Distribucion):
+    """Distribución Bernoulli(p) con soporte {0, 1}."""
 
+    def __init__(self, p: float):
+        self.p = p
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        k = int(round(args.limite_inferior))
+        prob = bernoulli.pmf(k, self.p)
+        return float(prob * args.tamano_muestra)
+
+
+class DistribucionBinomial(Distribucion):
+    """Distribución Binomial(n, p)."""
+
+    def __init__(self, n: int, p: float):
+        self.n = n
+        self.p = p
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        k = int(round(args.limite_inferior))
+        prob = binom.pmf(k, self.n, self.p)
+        return float(prob * args.tamano_muestra)
+
+
+class DistribucionGeometrica(Distribucion):
+    """Distribución Geométrica(p) en soporte {1, 2, ...} (ensayos hasta 1er éxito)."""
+
+    def __init__(self, p: float):
+        self.p = p
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        k = int(round(args.limite_inferior))
+        prob = geom.pmf(k, self.p)
+        return float(prob * args.tamano_muestra)
+
+
+class DistribucionBinomialNegativa(Distribucion):
+    """Distribución Binomial Negativa(r, p) contando fallos antes de r éxitos {0, 1, ...}."""
+
+    def __init__(self, r: int, p: float):
+        self.r = r
+        self.p = p
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        k = int(round(args.limite_inferior))
+        prob = nbinom.pmf(k, self.r, self.p)
+        return float(prob * args.tamano_muestra)
+
+
+class DistribucionBeta(Distribucion):
+    """Distribución Beta(alpha, beta) en [0, 1]."""
+
+    def __init__(self, alpha: float, beta: float):
+        self.alpha = alpha
+        self.beta = beta
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        p_inf = beta_dist.cdf(args.limite_inferior, self.alpha, self.beta)
+        p_sup = beta_dist.cdf(args.limite_superior, self.alpha, self.beta)
+        return float((p_sup - p_inf) * args.tamano_muestra)
+
+
+class DistribucionChiCuadrado(Distribucion):
+    """Distribución Chi-Cuadrado con k grados de libertad."""
+
+    def __init__(self, k: int):
+        self.k = k
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        p_inf = chi2.cdf(args.limite_inferior, df=self.k)
+        p_sup = chi2.cdf(args.limite_superior, df=self.k)
+        return float((p_sup - p_inf) * args.tamano_muestra)
+
+
+class DistribucionTStudent(Distribucion):
+    """Distribución t de Student con df grados de libertad."""
+
+    def __init__(self, df: int):
+        self.df = df
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        p_inf = t_dist.cdf(args.limite_inferior, df=self.df)
+        p_sup = t_dist.cdf(args.limite_superior, df=self.df)
+        return float((p_sup - p_inf) * args.tamano_muestra)
+
+
+class DistribucionF(Distribucion):
+    """Distribución F con df1 y df2 grados de libertad."""
+
+    def __init__(self, df1: int, df2: int):
+        self.df1 = df1
+        self.df2 = df2
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        p_inf = f_dist.cdf(args.limite_inferior, dfn=self.df1, dfd=self.df2)
+        p_sup = f_dist.cdf(args.limite_superior, dfn=self.df1, dfd=self.df2)
+        return float((p_sup - p_inf) * args.tamano_muestra)
+
+
+class DistribucionLogNormal(Distribucion):
+    """Distribución Log-Normal con parámetros mu y sigma del logaritmo."""
+
+    def __init__(self, mu: float, sigma: float):
+        self.mu = mu
+        self.sigma = sigma
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        # En scipy.stats.lognorm, scale = exp(mu) y s = sigma
+        p_inf = lognorm.cdf(args.limite_inferior, s=self.sigma, scale=math.exp(self.mu))
+        p_sup = lognorm.cdf(args.limite_superior, s=self.sigma, scale=math.exp(self.mu))
+        return float((p_sup - p_inf) * args.tamano_muestra)
+
+
+class DistribucionWeibull(Distribucion):
+    """Distribución de Weibull con parámetro de forma c y escala."""
+
+    def __init__(self, forma: float, escala: float):
+        self.forma = forma
+        self.escala = escala
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        p_inf = weibull_min.cdf(args.limite_inferior, c=self.forma, scale=self.escala)
+        p_sup = weibull_min.cdf(args.limite_superior, c=self.forma, scale=self.escala)
+        return float((p_sup - p_inf) * args.tamano_muestra)
+
+
+class DistribucionGamma(Distribucion):
+    """Distribución Gamma con forma (k) y escala (theta)."""
+
+    def __init__(self, shape: float, scale: float):
+        self.shape = shape
+        self.scale = scale
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        p_inf = gamma_dist.cdf(args.limite_inferior, a=self.shape, scale=self.scale)
+        p_sup = gamma_dist.cdf(args.limite_superior, a=self.shape, scale=self.scale)
+        return float((p_sup - p_inf) * args.tamano_muestra)
+
+
+class DistribucionPareto(Distribucion):
+    """Distribución de Pareto con escala (x_m) y forma (alpha)."""
+
+    def __init__(self, escala: float, forma: float):
+        self.escala = escala
+        self.forma = forma
+
+    def calcular_frecuencia_esperada(self, args: ArgumentoCalculoFrecuenciaEsperada) -> float:
+        # En scipy.stats.pareto, b = forma y scale = escala (soporte x >= scale)
+        p_inf = pareto.cdf(args.limite_inferior, b=self.forma, scale=self.escala)
+        p_sup = pareto.cdf(args.limite_superior, b=self.forma, scale=self.escala)
+        return float((p_sup - p_inf) * args.tamano_muestra)
+    
 # Ejemplo de uso
 if __name__ == "__main__":
     # Crear argumentos de ejemplo
@@ -140,3 +306,4 @@ if __name__ == "__main__":
 
     normal = DistribucionNormal(media=media, desviacion_estandar=dev)
     print(f"Normal FE: {normal.calcular_frecuencia_esperada(args)}")
+    
