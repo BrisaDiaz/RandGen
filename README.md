@@ -35,10 +35,25 @@
 
 ## 📊 Distribuciones soportadas
 
-* **Continuas (11)**: Normal $N(\mu, \sigma)$, Uniforme $U(a, b)$, Exponencial $\text{Exp}(\text{media})$, Log-Normal $\text{LogN}(\mu, \sigma)$, Weibull $W(k, \lambda)$, Gamma $\Gamma(k, \theta)$, Beta $\text{Beta}(\alpha, \beta)$, Pareto $\text{Pareto}(x_m, \alpha)$, Chi-Cuadrado $\chi^2(k)$, t-Student $t(\text{df})$ y F de Fisher $F(\text{df}_1, \text{df}_2)$.
+* **Continuas (11)**:
+  * Normal $N(\mu, \sigma)$,
+  * Uniforme $U(a, b)$,
+  * Exponencial $\text{Exp}(\text{media})$,
+  * Log-Normal $\text{LogN}(\mu, \sigma)$,
+  * Weibull $W(k, \lambda)$,
+  * Gamma $\Gamma(k, \theta)$,
+  * Beta $\text{Beta}(\alpha, \beta)$,
+  * Pareto $\text{Pareto}(x_m, \alpha)$,
+  * Chi-Cuadrado $\chi^2(k)$,
+  * t-Student $t(\text{df})$ y
+  * F de Fisher $F(\text{df}_1, \text{df}_2)$.
 
-
-* **Discretas (5)**: Bernoulli $\text{Bern}(p)$, Binomial $B(n, p)$, Poisson $\text{Pois}(\lambda)$, Geométrica $\text{Geo}(p)$ y Binomial Negativa $\text{NB}(r, p)$.
+* **Discretas (5)**:
+  * Bernoulli $\text{Bern}(p)$,
+  * Binomial $B(n, p)$,
+  * Poisson $\text{Pois}(\lambda)$,
+  * Geométrica $\text{Geo}(p)$ y
+  * Binomial Negativa $\text{NB}(r, p)$.
 
 
 
