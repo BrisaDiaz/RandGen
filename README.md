@@ -68,7 +68,7 @@
 
 ### Histograma
 
-![Histograma](./docs/configuracion-distribucion-normal.png)
+![Histograma](./docs/resultado-historigrama.png)
 
 ### Pruebas KS y Chi-Cuadrado
 
