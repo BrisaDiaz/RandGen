@@ -30,12 +30,12 @@ function switchTab(tabName) {
   });
 }
 
-function renderHistogram(intervalosData, foData, feData) {
+function renderHistogram(intervalsData, foData, feData) {
   const svg = document.getElementById('histogram-svg');
-  if (!svg || !Array.isArray(intervalosData) || intervalosData.length === 0)
+  if (!svg || !Array.isArray(intervalsData) || intervalsData.length === 0)
     return;
 
-  const count = intervalosData.length;
+  const count = intervalsData.length;
   const foVals = foData.map((v) => Number(v) || 0);
   const feVals = feData.map((v) => Number(v) || 0);
 
@@ -101,7 +101,7 @@ function renderHistogram(intervalosData, foData, feData) {
 
     const lx = (cx + 3).toFixed(1);
     const ly = baseY + 16;
-    xLabelsHtml += `<text x="${lx}" y="${ly}" transform="rotate(-32 ${lx} ${ly})">${String(intervalosData[i]).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</text>`;
+    xLabelsHtml += `<text x="${lx}" y="${ly}" transform="rotate(-32 ${lx} ${ly})">${String(intervalsData[i]).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</text>`;
   }
 
   svg.innerHTML = `
@@ -117,15 +117,15 @@ function renderHistogram(intervalosData, foData, feData) {
 
 document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
-    const dataContainer = document.getElementById('datos-flask');
+    const dataContainer = document.getElementById('data-flask');
 
     if (dataContainer) {
-      const tabla = JSON.parse(dataContainer.dataset.tabla || '[]');
-      const datosIntervalos = tabla.map((fila) => fila.INTERVALO);
-      const datosFO = tabla.map((fila) => fila.FO);
-      const datosFE = tabla.map((fila) => fila.FE);
+      const table = JSON.parse(dataContainer.dataset.table || '[]');
+      const intervalLabels = table.map((row) => row.INTERVAL);
+      const observedFrequencies = table.map((row) => row.FO);
+      const expectedFrequencies = table.map((row) => row.FE);
 
-      renderHistogram(datosIntervalos, datosFO, datosFE);
+      renderHistogram(intervalLabels, observedFrequencies, expectedFrequencies);
     }
   }, 50);
 });

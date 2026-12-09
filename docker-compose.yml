@@ -1,31 +1,49 @@
-version: '3.8'
-
 services:
-  web:
-    build: .
-    container_name: flask-app
-    ports:
-      - "5000:5000"
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
     env_file:
       - .env
     environment:
-      - FLASK_DEBUG=1 # Sigue siendo útil en desarrollo; en producción ponlo en 0 desde el .env
-      - REDIS_URL=redis://cache:6379/0  # URL para que Flask encuentre a Redis dentro de Docker
+      APP_ENV: development
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "${APP_PORT:-5000}:5000"
     volumes:
-      - .:/app
-    command: >
-      sh -c "if [ \"$$FLASK_ENV\" = \"development\" ]; then
-               python -m flask run --host=0.0.0.0;
-             else
-               gunicorn --bind 0.0.0.0:5000 run:app;
-             fi"
+      - ./app:/app/app
+      - ./run.py:/app/run.py
+    command:
+      - python
+      - -m
+      - flask
+      - --app
+      - run:app
+      - run
+      - --host=0.0.0.0
+      - --port=5000
+      - --debug
     depends_on:
-      - cache  # Asegura que Redis arranque antes que tu app de Flask
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/ready', timeout=2)"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
 
-  cache:
-    image: redis:7-alpine  # Una versión ultraligera y segura de Redis para producción
-    container_name: flask-cache
-    ports:
-      - "6379:6379"
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     restart: unless-stopped

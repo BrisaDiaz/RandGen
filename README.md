@@ -1,194 +1,175 @@
-# RandGen — Generador de Variables Aleatorias y Pruebas Estadísticas
 
-**RandGen** es una aplicación web desarrollada con **Flask** y containerizada con **Docker Compose** + **Redis** para generar muestras de variables aleatorias, evaluar su bondad de ajuste mediante pruebas estadísticas (**Kolmogorov-Smirnov** y **Chi-Cuadrado**), visualizar los resultados en un histograma interactivo y exportar los valores generados en formatos **CSV** o **TXT**.
+# RandGen — Random Variable Generator & Statistical Tests
 
----
+**RandGen** is a web application built with **Flask** and containerized with
+**Docker Compose** + **Redis**. It generates samples from random variables,
+evaluates their goodness of fit using **Kolmogorov-Smirnov** and **Chi-Square**
+tests, visualizes the results in an interactive histogram, and lets you export
+the generated values as **CSV** or **TXT**.
 
-## ✨ Características principales
-
-* **16 distribuciones de probabilidad**: soporte para distribuciones continuas y discretas desde un formulario dinámico con vista previa de forma y parámetros.
-
-
-* **Pruebas de bondad de ajuste**:
-* **Kolmogorov-Smirnov (KS)**: compara distribuciones acumuladas observadas y teóricas en series continuas, calculando el estadístico KS, valor crítico y veredicto sobre $H_0$.
-
-
-* **Chi-Cuadrado ($\chi^2$)**: evalúa frecuencias observadas (FO) y esperadas (FE) agrupando intervalos con $FE < 5$, grados de libertad, valor crítico y decisión sobre $H_0$.
-
-
-
-
-* **Visualización y exploración**:
-  * **Histograma de frecuencias**: gráfico SVG comparando FO (barras) y FE (curva).
-
-
-  * **Tablas detalladas y vista previa**: inspección por pestañas de KS, Chi-Cuadrado y los primeros 100 números generados.
-
-
-
-
-* **Exportación y caché temporal**: almacenamiento de la serie generada en **Redis** con expiración de 1 hora (`request_id`) para descargar los datos completos en **CSV** o **TXT**.
-
-
+> Designed for teaching, exploratory analysis, and demonstrating inferential
+> statistics concepts through a simple web interface.
 
 ---
 
-## 📊 Distribuciones soportadas
+## ✨ Features
 
-* **Continuas (11)**:
-  * Normal $N(\mu, \sigma)$,
-  * Uniforme $U(a, b)$,
-  * Exponencial $\text{Exp}(\text{media})$,
-  * Log-Normal $\text{LogN}(\mu, \sigma)$,
-  * Weibull $W(k, \lambda)$,
-  * Gamma $\Gamma(k, \theta)$,
-  * Beta $\text{Beta}(\alpha, \beta)$,
-  * Pareto $\text{Pareto}(x_m, \alpha)$,
-  * Chi-Cuadrado $\chi^2(k)$,
-  * t-Student $t(\text{df})$ y
-  * F de Fisher $F(\text{df}_1, \text{df}_2)$.
-
-* **Discretas (5)**:
-  * Bernoulli $\text{Bern}(p)$,
-  * Binomial $B(n, p)$,
-  * Poisson $\text{Pois}(\lambda)$,
-  * Geométrica $\text{Geo}(p)$ y
-  * Binomial Negativa $\text{NB}(r, p)$.
-
-
+- **16 probability distributions** (11 continuous + 5 discrete) with a dynamic
+  form, live shape preview, and parameter inputs.
+- **Goodness-of-fit tests**:
+  - **Kolmogorov-Smirnov** for continuous series (statistic, critical value,
+    and verdict on H₀).
+  - **Chi-Square** with automatic binning for expected frequencies < 5
+    (degrees of freedom, critical value, and decision on H₀).
+- **Visualization and exploration**:
+  - SVG histogram comparing observed (OF) and expected (EF) frequencies.
+  - Tabbed views for KS, Chi-Square, and a preview of the first 100 values.
+- **Export and temporary caching**: the generated series is stored in **Redis**
+  with a 1-hour expiry (`request_id`) and can be downloaded as CSV or TXT.
 
 ---
 
-## 🖼️ Capturas de la interfaz
+## 📊 Supported distributions
 
-### Selección de distribución
-
-![Selección de distribución](./docs/configuracion-distribucion.png)
-![Selección de distribución](./docs/configuracion-distribucion-normal.png)
-
-### Histograma
-
-![Histograma](./docs/resultado-historigrama.png)
-
-### Pruebas KS y Chi-Cuadrado
-
-![Pruebas KS](./docs/resultado-prueba-ks.png)
-![Chi-Cuadrado](./docs/resultado-prueba-chi-cuadrado.png)
-
-### Muestra
-
-![Muestra](./docs/numeros-generados.png)
+| Type | Distributions |
+|---|---|
+| **Continuous (11)** | Normal, Uniform, Exponential, Log-Normal, Weibull, Gamma, Beta, Pareto, Chi-Square, Student's t, Fisher's F |
+| **Discrete (5)** | Bernoulli, Binomial, Poisson, Geometric, Negative Binomial |
 
 ---
 
-## 📋 Prerrequisitos
+## 🖼️ Screenshots
 
-* [Docker](https://docs.docker.com/get-docker/)
-* [Docker Compose](https://docs.docker.com/compose/install/)
-* Git
-
----
-
-## 🔧 Configuración y variables de entorno
-
-Crea un archivo `.env` en la raíz del proyecto (no subas claves reales de producción al repositorio):
-
-```env
-FLASK_ENV=development
-FLASK_APP=run.py
-BASE_URL=randgen
-SECRET_KEY=una-clave-secreta-muy-segura-y-unica
-
-```
-
-### Puertos y servicios en `docker-compose.yml`
-
-* **`web` (`flask-app`)**: expone el puerto `5000` (`http://localhost:5000`), monta el directorio actual en `/app`, usa `REDIS_URL=redis://cache:6379/0` y arranca con `flask run` en `development` o con `gunicorn` en otros entornos.
-
-
-* **`cache` (`flask-cache`)**: ejecuta `redis:7-alpine` en el puerto `6379` para almacenar temporalmente las muestras generadas.
-
-
+![Distribution selection](./docs/configuracion-distribucion.png)
+![Distribution selection (Normal)](./docs/configuracion-distribucion-normal.png)
+![Histogram](./docs/resultado-historigrama.png)
+![Kolmogorov-Smirnov test](./docs/resultado-prueba-ks.png)
+![Chi-Square test](./docs/resultado-prueba-chi-cuadrado.png)
+![Generated sample](./docs/numeros-generados.png)
 
 ---
 
-## 🚀 Ejecución con Docker Compose
+## 📋 Prerequisites
+
+- [Docker](https://docs.docker.com/get-docker/)
+- [Docker Compose](https://docs.docker.com/compose/install/)
+- Git
+
+---
+
+## 🚀 Quick start with Docker Compose
+
+1. Create your `.env` from the example:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Set `SECRET_KEY` to a random value. For development, the rest of the
+   example values work as-is.
+
+2. Start the stack:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. Open <http://localhost:5000> in your browser.
+
+4. Check the app and Redis health at <http://localhost:5000/health>.
+
+---
+
+## 🔧 Useful commands
 
 ```bash
-# Construir y levantar los servicios (web + redis) en segundo plano
-docker compose up -d --build
-
-# Ver logs en tiempo real
-docker compose logs -f
-
-# Detener y eliminar contenedores
-docker compose down
-
-```
-
-### Verificar funcionamiento
-
-1. Abre tu navegador en `http://localhost:5000`.
-
-
-2. Verifica el estado de la aplicación y la conexión con Redis en `http://localhost:5000/health`.
-
-
-
----
-
-## 🛠️ Comandos útiles de gestión
-
-```bash
-# Ver estado de los servicios del compose
-docker compose ps
-
-# Reiniciar solo el servicio web
-docker compose restart web
-
-# Entrar a una shell dentro del contenedor de Flask
-docker compose exec web sh
-
-# Limpiar imágenes huérfanas
-docker image prune
-
+docker compose ps                 # service status
+docker compose logs -f            # live logs
+docker compose restart web        # restart the app
+docker compose exec web sh        # shell inside the container
+docker compose down               # stop and remove
+docker compose build --no-cache   # clean rebuild
 ```
 
 ---
 
-## 📁 Estructura del proyecto
+## 📁 Project structure
 
 ```text
 randgen/
 ├── app/
-│   ├── __init__.py
-│   ├── routes.py
-│   ├── logica_de_negocio/
+│   ├── __init__.py                          # Application factory (create_app)
+│   ├── routes.py                            # Route definitions
+│   ├── logica_de_negocio/                   # Distributions & statistical tests
 │   │   ├── distribuciones.py
 │   │   ├── generadores_aleatorios.py
 │   │   └── pruebas_vondad_de_ajuste/
-│   ├── servicios/
+│   │       ├── prueba_chi_cuadrado.py
+│   │       └── prueba_ks.py
+│   ├── servicios/                           # Validation, generation, export
 │   │   ├── exportador.py
 │   │   └── variables_aleatorias_con_pruebas.py
-│   ├── static/
-│   │   └── js/
-│   │       └── resultados.js
-│   ├── templates/
+│   ├── utilidades/                          # Helpers (factorial, prime numbers)
+│   │   ├── factorial.py
+│   │   └── numero_primo.py
+│   ├── templates/                           # Jinja2 HTML
 │   │   ├── index.html
 │   │   └── results.html
-│   └── utilidades/
-├── requirements.txt
-├── Dockerfile
-├── docker-compose.yml
-├── .dockerignore
-├── .env
-└── run.py
+│   └── static/                              # JS, images and assets
+│       ├── js/resultados.js
+│       └── randgen-logo.png
+├── docs/                                    # Documentation and screenshots
+│   ├── configuracion-distribucion.png
+│   ├── configuracion-distribucion-normal.png
+│   ├── numeros-generados.png
+│   ├── resultado-historigrama.png
+│   ├── resultado-prueba-chi-cuadrado.png
+│   └── resultado-prueba-ks.png
+├── tests/                                   # pytest (unit + integration)
+├── Dockerfile                               # Multi-stage build
+├── docker-compose.yml                       # Development stack
+├── requirements.txt                         # Python dependencies
+└── run.py                                   # Local entrypoint (not for production)
 ```
+
 ---
 
-## 🐛 Solución de problemas
+## 🧪 Tests and code quality
 
-* **Error de conexión a Redis en `/health`**: revisá que el servicio `cache` esté arriba con `docker compose ps` y que `REDIS_URL=redis://cache:6379/0` esté configurado en el servicio `web`.
-* **Cambios no reflejados o dependencias desactualizadas**: reconstruí sin caché con `docker compose build --no-cache && docker compose up -d`.
-* **Error al descargar CSV/TXT**: si pasó más de 1 hora desde la generación, la clave en Redis expira (`DATA_EXPIRATION_TIME = 3600`); volvé a generar la muestra.
+```bash
+pytest                       # tests
+ruff check .                 # lint
+mypy app/                    # type checking
+pre-commit run --all-files   # all hooks at once
+```
 
+---
+
+## 🔒 Security and deployment
+
+- **Never commit `.env` or real secrets to the repository.**
+- **CSRF** enabled on POST forms; **rate limiting** (10 gen/min, 30
+  downloads/min per IP).
+- Security headers (CSP, HSTS) via Flask-Talisman.
+- JSON logs with correlation ID (`X-Request-ID`).
+- API errors with a consistent shape (`error.code`, `error.message`,
+  `request_id`).
+
+---
+
+## 🐛 Troubleshooting
+
+- **Redis connection error on `/health`**: make sure the `cache` service is
+  running (`docker compose ps`) and that `REDIS_URL` points to the right
+  hostname (`cache` inside Docker, `localhost` outside).
+- **Changes not reflected or stale dependencies**:
+  `docker compose build --no-cache && docker compose up -d`.
+- **CSV/TXT download fails**: the Redis key expires after one hour
+  (`DATA_EXPIRATION_TIME = 3600`); regenerate the sample.
+
+---
+
+## 🤝 Contributing
+
+Commit conventions (Conventional Commits), hooks, and PR flow:
+[`CONTRIBUTING.md`](CONTRIBUTING.md).

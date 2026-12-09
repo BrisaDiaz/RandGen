@@ -21,10 +21,13 @@ wheels/
 
 # Virtual Environments
 .env
+.env.*
+!.env.example
 .venv
 env/
 venv/
 ENV/
+myenv/
 
 # Unit test / coverage reports
 htmlcov/
@@ -35,6 +38,8 @@ nosetests.xml
 coverage.xml
 *.cover
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 
 # Jupyter Notebook
 .ipynb_checkpoints

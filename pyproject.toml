@@ -1,0 +1,97 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "randgen"
+version = "1.0.0"
+description = "Flask web application for random-variable generation and goodness-of-fit tests"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "Flask>=3.1,<4",
+    "Flask-Limiter>=3.12,<5",
+    "Flask-Talisman>=1.1,<2",
+    "Flask-WTF>=1.2,<2",
+    "gunicorn>=23,<26",
+    "prometheus-flask-exporter>=0.23,<1",
+    "pydantic>=2.10,<3",
+    "python-dotenv>=1,<2",
+    "redis>=5,<9",
+    "scipy>=1.13,<2",
+    "sentry-sdk[flask]>=2,<3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "detect-secrets>=1.5,<2",
+    "mypy>=1.15,<2",
+    "pre-commit>=4,<5",
+    "pytest>=8.3,<9",
+    "pytest-cov>=6,<8",
+    "ruff>=0.11,<1",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["templates/*.html", "static/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config --cov=app --cov-report=term-missing --cov-fail-under=80"
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+omit = [
+    "app/business_logic/*",
+    "app/utilities/*",
+    "app/services/random_variable_generation.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+files = [
+    "app",
+    "tests",
+    "run.py",
+    "gunicorn.conf.py",
+]
+disallow_untyped_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = false
+ignore_missing_imports = true
+exclude = ["myenv/"]
+
+[[tool.mypy.overrides]]
+module = [
+    "app.business_logic.*",
+    "app.utilities.*",
+    "app.services.random_variable_generation",
+]
+ignore_errors = true

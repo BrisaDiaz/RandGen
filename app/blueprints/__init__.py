@@ -1,0 +1,1 @@
+"""Functional Flask blueprints."""
